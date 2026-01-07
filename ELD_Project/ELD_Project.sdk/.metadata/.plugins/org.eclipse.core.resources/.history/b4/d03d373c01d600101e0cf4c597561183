@@ -1,0 +1,54 @@
+#include <stdio.h>
+#include "platform.h"
+#include "xil_printf.h"
+#include "NE10.h"
+
+// Explicitly include DSP header to see the init function
+#include "NE10_dsp.h"
+
+#define FFT_SIZE 1024
+
+// Static arrays to prevent stack overflow
+static ne10_fft_cpx_float32_t input[FFT_SIZE];
+static ne10_fft_cpx_float32_t output[FFT_SIZE];
+
+int main()
+{
+    init_platform();
+    print("--- NE10 FFT Test Start ---\n\r");
+
+    // 1. Initialize NE10 DSP Module Directly
+    // We pass '1' to simulate that NEON is available, though our
+    // modified init code ignores this and forces C mode anyway.
+    if (ne10_init_dsp(1) != NE10_OK) {
+        print("NE10 DSP Init Failed.\n\r");
+        return -1;
+    }
+
+    // 2. Initialize Inputs
+    for (int i = 0; i < FFT_SIZE; i++) {
+        input[i].r = (float)i;
+        input[i].i = 0.0f;
+    }
+
+    // 3. Allocate Configuration
+    // This now uses the function pointers set by ne10_init_dsp
+    ne10_fft_cfg_float32_t cfg = ne10_fft_alloc_c2c_float32(FFT_SIZE);
+
+    if (cfg == NULL) {
+        print("Error: Config alloc failed.\n\r");
+        return -1;
+    }
+
+    // 4. Run FFT
+    ne10_fft_c2c_1d_float32(output, input, cfg, 0);
+
+    // 5. Print Result
+    print("FFT Calculation Complete.\n\r");
+    // Casting to int to avoid floating point printf issues on bare metal
+    printf("Result[0] Real: %d\n", (int)output[0].r);
+    printf("Result[1] Real: %d\n", (int)output[1].r);
+
+    cleanup_platform();
+    return 0;
+}
